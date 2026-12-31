@@ -29,8 +29,10 @@ struct NoteCardView: View {
                         )
                     )
                     .font(.system(size: 16, weight: .medium))
-                    .lineLimit(1)
+                    .lineLimit(1, reservesSpace: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
 
                 Text(
                     RichText.searchHighlighted(
@@ -43,8 +45,9 @@ struct NoteCardView: View {
                 )
                 .font(.system(size: 13.5))
                 .lineSpacing(3)
-                .lineLimit(2)
+                .lineLimit(2, reservesSpace: true)
                 .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, 4)
 
                 HStack {
@@ -60,11 +63,13 @@ struct NoteCardView: View {
                         .background(Capsule().fill(Palette.mintSoft.opacity(isActive ? 0.55 : 0.85)))
                         .overlay(Capsule().strokeBorder(Palette.mintBorder.opacity(0.85), lineWidth: 0.6))
                 }
+                .frame(maxWidth: .infinity)
                 .padding(.top, 8)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 13)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
             .glassCard(radius: 16, active: isActive, prominence: 0.58, interactive: false, lightweight: true)
             .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
