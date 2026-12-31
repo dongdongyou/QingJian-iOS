@@ -55,16 +55,57 @@ struct GlassCardModifier: ViewModifier {
     var prominence: Double = 0.58
     var interactive: Bool = true
     var tintColor: Color? = nil
+    /// 滚动列表里的卡片（数量多、随滚动逐帧移动）用更轻的磨砂材质绘制，
+    /// 避免每个卡片每帧重新合成 Liquid Glass 造成滚动掉帧。
+    var lightweight: Bool = false
 
     @Environment(\.glassOpacity) private var glassOpacity
 
+    /// Lightweight cards are only needed on iOS, where scrolling content is GPU-sensitive;
+    /// macOS keeps the real Liquid Glass material for list cards.
+    private var usesLightweightMaterial: Bool {
+        #if os(iOS)
+        return lightweight
+        #else
+        return false
+        #endif
+    }
+
     @ViewBuilder
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, macOS 26.0, *) {
+        if usesLightweightMaterial {
+            frostedGlass(content)
+        } else if #available(iOS 26.0, macOS 26.0, *) {
             content.glassEffect(liquidGlass, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
         } else {
             legacyGlass(content)
         }
+    }
+
+    /// Cheap scrolling-card material: one system blur + tint + hairline border, no drop shadow.
+    @ViewBuilder
+    private func frostedGlass(_ content: Content) -> some View {
+        let scale = 0.35 + 1.05 * glassOpacity
+        content
+            .background {
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .fill(.ultraThinMaterial)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: radius, style: .continuous)
+                            .fill(
+                                active
+                                    ? Palette.mintSoft.opacity(min(1, 0.72 * scale))
+                                    : Color.white.opacity(min(1, prominence * scale))
+                            )
+                    }
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(
+                        active ? Palette.mintBorder.opacity(0.75) : Palette.border.opacity(0.55),
+                        lineWidth: 0.6
+                    )
+            }
     }
 
     @available(iOS 26.0, macOS 26.0, *)
@@ -136,8 +177,8 @@ struct GlassCardModifier: ViewModifier {
 }
 
 extension View {
-    func glassCard(radius: CGFloat = 16, active: Bool = false, prominence: Double = 0.58, interactive: Bool = true, tintColor: Color? = nil) -> some View {
-        modifier(GlassCardModifier(radius: radius, active: active, prominence: prominence, interactive: interactive, tintColor: tintColor))
+    func glassCard(radius: CGFloat = 16, active: Bool = false, prominence: Double = 0.58, interactive: Bool = true, tintColor: Color? = nil, lightweight: Bool = false) -> some View {
+        modifier(GlassCardModifier(radius: radius, active: active, prominence: prominence, interactive: interactive, tintColor: tintColor, lightweight: lightweight))
     }
 }
 
@@ -149,13 +190,15 @@ struct GlassBackground: View {
             Palette.background
             GeometryReader { geo in
                 ZStack {
-                    blob(Palette.mint, alpha: 0.56, size: 430, x: geo.size.width * 0.16, y: geo.size.height * 0.10)
-                    blob(Color(hex: 0x7AB2FF), alpha: 0.46, size: 430, x: geo.size.width * 0.86, y: geo.size.height * 0.22)
-                    blob(Color(hex: 0xBAA0FF), alpha: 0.40, size: 410, x: geo.size.width * 0.10, y: geo.size.height * 0.62)
-                    blob(Color(hex: 0x6EDED0), alpha: 0.50, size: 450, x: geo.size.width * 0.88, y: geo.size.height * 0.86)
-                    blob(Color(hex: 0xFFD0A4), alpha: 0.34, size: 370, x: geo.size.width * 0.44, y: geo.size.height * 0.95)
+                    // 光斑本身就是径向渐变（边缘自然淡出），不再叠加大半径模糊，
+                    // 省掉一层全屏离屏渲染，iOS 滚动时 GPU 压力小很多。
+                    blob(Palette.mint, alpha: 0.56, size: 620, x: geo.size.width * 0.16, y: geo.size.height * 0.10)
+                    blob(Color(hex: 0x7AB2FF), alpha: 0.46, size: 620, x: geo.size.width * 0.86, y: geo.size.height * 0.22)
+                    blob(Color(hex: 0xBAA0FF), alpha: 0.40, size: 600, x: geo.size.width * 0.10, y: geo.size.height * 0.62)
+                    blob(Color(hex: 0x6EDED0), alpha: 0.50, size: 640, x: geo.size.width * 0.88, y: geo.size.height * 0.86)
+                    blob(Color(hex: 0xFFD0A4), alpha: 0.34, size: 560, x: geo.size.width * 0.44, y: geo.size.height * 0.95)
                 }
-                .blur(radius: 52)
+                .drawingGroup()
             }
         }
         .ignoresSafeArea()

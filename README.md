@@ -94,6 +94,13 @@ xcodebuild -project QingJian.xcodeproj -scheme QingJian \
 - Mac 窗口隐藏标题栏（`.hiddenTitleBar`），红绿灯按钮直接浮在铺满整窗的薄荷/天蓝/淡紫/暖橘氛围渐变上，窗口更通透、更有 macOS 27 的整块玻璃感。
 - 背景光斑重新调过位置与浓度，让玻璃面板能折射出颜色，而不是落在纯白上显得发灰。
 
+## iOS 滚动性能
+
+- 列表卡片（数量多、随滚动逐帧移动）在 iOS 上用轻量磨砂材质（`.ultraThinMaterial` + 色调 + 细描边，无投影）绘制，避免每张卡片每帧重新合成 Liquid Glass；分类胶囊、搜索框、底部导航、编辑页按钮等浮动控件仍保留原生 `.glassEffect`。macOS 端卡片保持原 Liquid Glass 外观。
+- 去掉背景光斑上那层全屏 `blur(52)`，改为更大的径向渐变并 `drawingGroup()` 一次性栅格化，省掉每帧的全屏离屏渲染。
+- 去掉笔记列表 `ScrollView` 上用于收起搜索建议的 `DragGesture`（滚动时已通过键盘收起与失焦自动关闭建议面板），避免与系统滚动手势争抢；行内删除按钮只在左滑露出时创建，未展开时不渲染隐藏的玻璃按钮。
+- 卡片高度用 `onGeometryChange` 测量，只在尺寸变化时更新。
+
 ## 说明
 
 - 验证环境为沙箱，命令行构建时用了 `OTHER_SWIFT_FLAGS='-disable-sandbox'` 以允许 SwiftUI 宏插件启动；在 Xcode 里正常打开工程运行**不需要**这个参数，工程文件里也没有写入它。

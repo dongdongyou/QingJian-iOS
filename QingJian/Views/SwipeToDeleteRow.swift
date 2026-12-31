@@ -19,8 +19,10 @@ struct SwipeToDeleteRow<Content: View>: View {
 
     var body: some View {
         ZStack(alignment: .trailing) {
-            deleteButton
-                .opacity(offset < -4 ? 1 : 0)
+            if offset < -4 {
+                deleteButton
+                    .transition(.opacity)
+            }
 
             content()
                 .onGeometryChange(for: CGFloat.self) { proxy in

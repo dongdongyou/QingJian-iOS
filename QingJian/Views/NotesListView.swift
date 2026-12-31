@@ -346,9 +346,6 @@ struct NotesListView: View {
             .frame(maxWidth: .infinity)
         }
         .dismissKeyboardOnScroll()
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 10).onChanged { _ in hideSuggestions() }
-        )
     }
 
     private func resultSummary(count: Int) -> some View {

@@ -65,7 +65,7 @@ struct NoteCardView: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 13)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .glassCard(radius: 16, active: isActive, prominence: 0.58)
+            .glassCard(radius: 16, active: isActive, prominence: 0.58, interactive: false, lightweight: true)
             .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)
