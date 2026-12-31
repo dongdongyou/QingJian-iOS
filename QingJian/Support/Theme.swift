@@ -31,6 +31,20 @@ enum Palette {
     static let coral = Color(hex: 0xF0B4A6)
 }
 
+// MARK: - Glass opacity
+
+private struct GlassOpacityKey: EnvironmentKey {
+    static let defaultValue: Double = 0.62
+}
+
+extension EnvironmentValues {
+    /// 0.15 (very clear) … 1.0 (frostier); drives every `.glassCard` surface.
+    var glassOpacity: Double {
+        get { self[GlassOpacityKey.self] }
+        set { self[GlassOpacityKey.self] = newValue }
+    }
+}
+
 // MARK: - Liquid Glass surface
 
 /// macOS 26+ / iOS 26+ renders the real Liquid Glass material (`.glassEffect`);
@@ -39,6 +53,8 @@ struct GlassCardModifier: ViewModifier {
     var radius: CGFloat = 16
     var active: Bool = false
     var prominence: Double = 0.58
+
+    @Environment(\.glassOpacity) private var glassOpacity
 
     @ViewBuilder
     func body(content: Content) -> some View {
@@ -51,24 +67,36 @@ struct GlassCardModifier: ViewModifier {
 
     @available(iOS 26.0, macOS 26.0, *)
     private var liquidGlass: Glass {
+        // Below ~38% the material switches to the clearer system glass; above it stays regular glass.
+        let base: Glass = glassOpacity <= 0.38 ? .clear : .regular
         if active {
-            return .regular.tint(Palette.mint.opacity(0.30)).interactive()
+            let alpha = 0.18 + 0.22 * glassOpacity
+            return base.tint(Palette.mint.opacity(alpha)).interactive()
         }
         // Denser panels (suggestion list, floating tab bar) get a little more white tint for legibility;
         // list cards stay almost untinted so the wallpaper colours refract through.
         let boost = max(0, min(1, (prominence - 0.55) / 0.4))
-        return .regular.tint(Color.white.opacity(0.01 + 0.24 * boost)).interactive()
+        let spread = (glassOpacity - 0.62) / 0.38   // -1.24 at 0.15 … +1.0 at 1.0
+        var white = 0.01 + 0.24 * boost + spread * 0.44
+        if prominence > 0.85 { white = max(0.10, white) }
+        white = min(max(white, 0), 0.9)
+        return base.tint(Color.white.opacity(white)).interactive()
     }
 
     @ViewBuilder
     private func legacyGlass(_ content: Content) -> some View {
+        let scale = 0.35 + 1.05 * glassOpacity // 1.0 at the default 0.62
         content
             .background {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
                     .fill(.ultraThinMaterial)
                     .overlay {
                         RoundedRectangle(cornerRadius: radius, style: .continuous)
-                            .fill(active ? Palette.mintSoft.opacity(0.72) : Color.white.opacity(prominence))
+                            .fill(
+                                active
+                                    ? Palette.mintSoft.opacity(min(1, 0.72 * scale))
+                                    : Color.white.opacity(min(1, prominence * scale))
+                            )
                     }
             }
             .overlay {

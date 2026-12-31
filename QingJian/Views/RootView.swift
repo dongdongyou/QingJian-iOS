@@ -8,6 +8,7 @@ enum AppTab: Hashable {
 
 struct RootView: View {
     @StateObject private var store = NoteStore()
+    @StateObject private var glass = GlassSettings()
     @State private var tab: AppTab = .notes
 
     var body: some View {
@@ -18,7 +19,7 @@ struct RootView: View {
                 .frame(maxWidth: .infinity)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            BottomBar(active: tab) { selected in
+            BottomBar(active: tab, glassOpacity: $glass.opacity) { selected in
                 if selected == .write {
                     store.startNew()
                 }
@@ -27,6 +28,7 @@ struct RootView: View {
                 }
             }
         }
+        .environment(\.glassOpacity, glass.opacity)
         .background(Palette.background.ignoresSafeArea())
         .preferredColorScheme(.light)
     }
