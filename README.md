@@ -73,7 +73,7 @@ xcodebuild -project QingJian.xcodeproj -scheme QingJian \
    ```bash
    xcodebuild -project QingJian.xcodeproj -scheme QingJian -destination 'platform=macOS' build
    ```
-3. Mac 窗口默认 480×880（最小 420×640），里是同一套界面：三页导航、自动聚焦搜索与搜索建议、编辑页、我的；窗口变宽时内容区居中并限制在 560pt（背景光斑仍铺满整窗）；直接用键盘输入，`⌘Q` 退出。
+3. Mac 窗口默认 1024×760 宽屏（最小 760×600），看起来和之前的 Mac 宽屏效果一致：内容区 560pt 居中，两侧是铺满整窗的薄荷 / 蓝天 / 淡紫氛围光斑；三页导航、自动聚焦搜索与搜索建议、编辑页、我的都在，直接用键盘输入，`⌘Q` 退出。
 4. UIKit 相关代码（`UIAccessibility`、`UIApplication` 收键盘、`.scrollDismissesKeyboard`、`.textInputAutocapitalization`）已用 `#if canImport(UIKit)` / `#if os(iOS)` 做了条件编译，macOS 下走 AppKit / SwiftUI 通用实现。
 5. 想单独分发 Mac 版：Product → Archive → Distribute App → Direct Distribution（或 Mac App Store）；在 Signing & Capabilities 里选好 Team，需要沙盒的话勾上 App Sandbox。
 

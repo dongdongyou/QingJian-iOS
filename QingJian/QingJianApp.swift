@@ -7,9 +7,9 @@ struct QingJianApp: App {
         WindowGroup {
             RootView()
                 .preferredColorScheme(.light)
-                .frame(minWidth: 420, minHeight: 640)
+                .frame(minWidth: 760, minHeight: 600)
         }
-        .defaultSize(width: 480, height: 880)
+        .defaultSize(width: 1024, height: 760)
         #else
         WindowGroup {
             RootView()
