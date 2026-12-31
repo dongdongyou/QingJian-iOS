@@ -31,14 +31,37 @@ enum Palette {
     static let coral = Color(hex: 0xF0B4A6)
 }
 
-// MARK: - Glass surface
+// MARK: - Liquid Glass surface
 
+/// macOS 26+ / iOS 26+ renders the real Liquid Glass material (`.glassEffect`);
+/// older systems fall back to the frosted-material card used in earlier iterations.
 struct GlassCardModifier: ViewModifier {
     var radius: CGFloat = 16
     var active: Bool = false
     var prominence: Double = 0.58
 
+    @ViewBuilder
     func body(content: Content) -> some View {
+        if #available(iOS 26.0, macOS 26.0, *) {
+            content.glassEffect(liquidGlass, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+        } else {
+            legacyGlass(content)
+        }
+    }
+
+    @available(iOS 26.0, macOS 26.0, *)
+    private var liquidGlass: Glass {
+        if active {
+            return .regular.tint(Palette.mint.opacity(0.30)).interactive()
+        }
+        // Denser panels (suggestion list, floating tab bar) get a little more white tint for legibility;
+        // list cards stay almost untinted so the wallpaper colours refract through.
+        let boost = max(0, min(1, (prominence - 0.55) / 0.4))
+        return .regular.tint(Color.white.opacity(0.01 + 0.24 * boost)).interactive()
+    }
+
+    @ViewBuilder
+    private func legacyGlass(_ content: Content) -> some View {
         content
             .background {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
@@ -89,13 +112,13 @@ struct GlassBackground: View {
             Palette.background
             GeometryReader { geo in
                 ZStack {
-                    blob(Palette.mint, alpha: 0.50, size: 340, x: geo.size.width * 0.08, y: geo.size.height * 0.07)
-                    blob(Color(hex: 0x7AB2FF), alpha: 0.40, size: 360, x: geo.size.width * 0.98, y: geo.size.height * 0.22)
-                    blob(Color(hex: 0xBAA0FF), alpha: 0.34, size: 360, x: geo.size.width * 0.02, y: geo.size.height * 0.60)
-                    blob(Color(hex: 0x6EDED0), alpha: 0.44, size: 380, x: geo.size.width * 0.96, y: geo.size.height * 0.88)
-                    blob(Color(hex: 0xFFD0A4), alpha: 0.28, size: 320, x: geo.size.width * 0.44, y: geo.size.height * 1.0)
+                    blob(Palette.mint, alpha: 0.56, size: 430, x: geo.size.width * 0.16, y: geo.size.height * 0.10)
+                    blob(Color(hex: 0x7AB2FF), alpha: 0.46, size: 430, x: geo.size.width * 0.86, y: geo.size.height * 0.22)
+                    blob(Color(hex: 0xBAA0FF), alpha: 0.40, size: 410, x: geo.size.width * 0.10, y: geo.size.height * 0.62)
+                    blob(Color(hex: 0x6EDED0), alpha: 0.50, size: 450, x: geo.size.width * 0.88, y: geo.size.height * 0.86)
+                    blob(Color(hex: 0xFFD0A4), alpha: 0.34, size: 370, x: geo.size.width * 0.44, y: geo.size.height * 0.95)
                 }
-                .blur(radius: 46)
+                .blur(radius: 52)
             }
         }
         .ignoresSafeArea()

@@ -10,6 +10,7 @@ struct QingJianApp: App {
                 .frame(minWidth: 760, minHeight: 600)
         }
         .defaultSize(width: 1024, height: 760)
+        .windowStyle(.hiddenTitleBar)
         #else
         WindowGroup {
             RootView()

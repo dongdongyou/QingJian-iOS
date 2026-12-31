@@ -1,31 +1,25 @@
 import SwiftUI
 
+/// Floating Liquid Glass tab bar (capsule pill centered near the bottom edge).
 struct BottomBar: View {
     let active: AppTab
     var onSelect: (AppTab) -> Void
 
     var body: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: 2) {
             item(.notes, label: "笔记", icon: "doc.text")
             item(.write, label: "写点什么", icon: "pencil")
             item(.me, label: "我的", icon: "person")
         }
-        .padding(.top, 8)
-        .padding(.bottom, 2)
-        .frame(maxWidth: 560)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .frame(maxWidth: 340)
+        .glassCard(radius: 999, prominence: 0.72)
+        .shadow(color: Color.black.opacity(0.10), radius: 16, x: 0, y: 8)
+        .padding(.horizontal, 20)
+        .padding(.top, 4)
+        .padding(.bottom, 10)
         .frame(maxWidth: .infinity)
-        .background {
-            Rectangle()
-                .fill(.ultraThinMaterial)
-                .overlay(Color.white.opacity(0.55))
-                .overlay(alignment: .top) {
-                    Rectangle()
-                        .fill(Palette.border.opacity(0.55))
-                        .frame(height: 0.5)
-                }
-                .ignoresSafeArea(edges: .bottom)
-                .shadow(color: Color.black.opacity(0.05), radius: 10, y: -6)
-        }
     }
 
     private func item(_ target: AppTab, label: String, icon: String) -> some View {
@@ -33,9 +27,9 @@ struct BottomBar: View {
         return Button {
             onSelect(target)
         } label: {
-            VStack(spacing: 5) {
+            VStack(spacing: 4) {
                 Image(systemName: icon)
-                    .font(.system(size: 20, weight: selected ? .medium : .regular))
+                    .font(.system(size: 19, weight: selected ? .semibold : .regular))
                     .frame(height: 22)
                 Circle()
                     .fill(selected ? Palette.mint : Color.clear)
@@ -43,7 +37,7 @@ struct BottomBar: View {
             }
             .foregroundStyle(selected ? Palette.mint : Palette.mutedText)
             .frame(maxWidth: .infinity)
-            .frame(height: 46)
+            .frame(height: 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

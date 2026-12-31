@@ -73,7 +73,7 @@ xcodebuild -project QingJian.xcodeproj -scheme QingJian \
    ```bash
    xcodebuild -project QingJian.xcodeproj -scheme QingJian -destination 'platform=macOS' build
    ```
-3. Mac 窗口默认 1024×760 宽屏（最小 760×600），看起来和之前的 Mac 宽屏效果一致：内容区 560pt 居中，两侧是铺满整窗的薄荷 / 蓝天 / 淡紫氛围光斑；三页导航、自动聚焦搜索与搜索建议、编辑页、我的都在，直接用键盘输入，`⌘Q` 退出。
+3. Mac 窗口默认 1024×760 宽屏（最小 760×600），隐藏标题栏、红绿灯浮在整窗渐变上；内容区 560pt 居中，两侧是铺满整窗的薄荷 / 蓝天 / 淡紫 / 暖橘氛围光斑；三页导航、自动聚焦搜索与搜索建议、编辑页、我的都在，直接用键盘输入，`⌘Q` 退出。
 4. UIKit 相关代码（`UIAccessibility`、`UIApplication` 收键盘、`.scrollDismissesKeyboard`、`.textInputAutocapitalization`）已用 `#if canImport(UIKit)` / `#if os(iOS)` 做了条件编译，macOS 下走 AppKit / SwiftUI 通用实现。
 5. 想单独分发 Mac 版：Product → Archive → Distribute App → Direct Distribution（或 Mac App Store）；在 Signing & Capabilities 里选好 Team，需要沙盒的话勾上 App Sandbox。
 
@@ -81,6 +81,15 @@ xcodebuild -project QingJian.xcodeproj -scheme QingJian \
 
 - **真机直装**：Xcode 连接 iPhone，选设备后 `⌘R`（需在设备上信任开发者证书）。
 - **TestFlight / App Store**：菜单 Product → Archive → Distribute App → App Store Connect；先在 App Store Connect 创建 App（Bundle ID 与工程一致），上传构建版本后即可走 TestFlight 内测或提交审核。截图、隐私说明（本 App 不联网、不收集数据）按 App Store Connect 要求填写即可。
+
+## Liquid Glass（macOS 27 风格玻璃 UI）
+
+界面材质已升级为系统原生的 Liquid Glass：
+
+- macOS 26+ / iOS 26+ 下，所有卡片、搜索框、分类胶囊、笔记卡片、待办面板、编辑页按钮和底部导航统一走 SwiftUI 的 `.glassEffect(.regular …)`（选中态 `.tint(mint)`），带真实的折射、高光边与交互反馈；更老的系统自动回落到原来的毛玻璃材质。
+- 底部导航从通栏改为**悬浮胶囊玻璃栏**（居中、带投影），内容可从其下方滚过并被折射；搜索框改为胶囊形玻璃输入框，搜索建议面板为圆角玻璃浮层。
+- Mac 窗口隐藏标题栏（`.hiddenTitleBar`），红绿灯按钮直接浮在铺满整窗的薄荷/天蓝/淡紫/暖橘氛围渐变上，窗口更通透、更有 macOS 27 的整块玻璃感。
+- 背景光斑重新调过位置与浓度，让玻璃面板能折射出颜色，而不是落在纯白上显得发灰。
 
 ## 说明
 

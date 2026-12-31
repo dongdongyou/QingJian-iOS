@@ -119,9 +119,9 @@ struct NotesListView: View {
                 .transition(.scale.combined(with: .opacity))
             }
         }
-        .padding(.horizontal, 13)
+        .padding(.horizontal, 16)
         .padding(.vertical, 11)
-        .glassCard(radius: 14, active: searchFocused, prominence: 0.64)
+        .glassCard(radius: 999, active: searchFocused, prominence: 0.68)
         .scaleEffect(searchFocused ? 1.012 : 1)
         .animation(.spring(response: 0.3, dampingFraction: 0.68), value: searchFocused)
         .animation(.easeOut(duration: 0.16), value: store.query.isEmpty)
@@ -214,7 +214,7 @@ struct NotesListView: View {
             }
         }
         .padding(.bottom, 2)
-        .glassCard(radius: 16, prominence: 0.92)
+        .glassCard(radius: 22, prominence: 0.92)
     }
 
     // MARK: - Category chips
