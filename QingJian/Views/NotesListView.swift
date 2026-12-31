@@ -6,6 +6,7 @@ struct NotesListView: View {
 
     @FocusState private var searchFocused: Bool
     @State private var showSuggestions = false
+    @State private var isSearching = false
 
     private var trimmedQuery: String {
         store.query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -17,21 +18,24 @@ struct NotesListView: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 10)
 
-            searchArea
-                .padding(.horizontal, 20)
-                .padding(.top, 14)
-
             ZStack(alignment: .top) {
                 VStack(spacing: 0) {
-                    chipsRow
-                        .padding(.top, 12)
+                    Group {
+                        if isSearching {
+                            searchBarRow
+                        } else {
+                            chipsRow
+                        }
+                    }
+                    .padding(.top, 12)
+
                     listArea
                 }
 
-                if showSuggestions && !trimmedQuery.isEmpty {
+                if showSuggestions && !trimmedQuery.isEmpty && isSearching {
                     suggestionPanel
                         .padding(.horizontal, 20)
-                        .padding(.top, 8)
+                        .padding(.top, 58)
                         .zIndex(10)
                         .transition(
                             .asymmetric(
@@ -45,11 +49,7 @@ struct NotesListView: View {
                 TapGesture().onEnded { hideSuggestions() }
             )
         }
-        .onAppear {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                searchFocused = true
-            }
-        }
+        .animation(.easeInOut(duration: 0.2), value: isSearching)
         // Debounced: waits for typing to pause before popping the suggestion panel.
         .task(id: store.query) {
             await popSuggestionsIfNeeded(after: 0.24)
@@ -84,47 +84,57 @@ struct NotesListView: View {
 
     // MARK: - Search
 
-    private var searchArea: some View {
-        HStack(spacing: 7) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(searchFocused ? Palette.mint : Palette.mutedText)
+    /// Expanded search field shown after tapping the magnifier chip next to 生活.
+    private var searchBarRow: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 7) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(Palette.mint)
 
-            TextField("搜索笔记、标签或日期", text: $store.query)
-                .font(.system(size: 14.5))
-                .foregroundStyle(Palette.foreground)
-                .tint(Palette.mint)
-                .focused($searchFocused)
-                .submitLabel(.search)
-                .autocorrectionDisabled()
-                .noAutocapitalization()
-                .onSubmit {
-                    if !trimmedQuery.isEmpty, let first = store.filteredNotes().first {
-                        open(first)
+                TextField("搜索笔记、标签或日期", text: $store.query)
+                    .font(.system(size: 14.5))
+                    .foregroundStyle(Palette.foreground)
+                    .tint(Palette.mint)
+                    .focused($searchFocused)
+                    .submitLabel(.search)
+                    .autocorrectionDisabled()
+                    .noAutocapitalization()
+                    .onSubmit {
+                        if !trimmedQuery.isEmpty, let first = store.filteredNotes().first {
+                            open(first)
+                        }
                     }
-                }
 
-            if !store.query.isEmpty {
-                Button {
-                    clearSearch(keepFocus: true)
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(Palette.mutedText)
-                        .frame(width: 20, height: 20)
-                        .background(Circle().fill(Palette.foreground.opacity(0.08)))
+                if !store.query.isEmpty {
+                    Button {
+                        clearSearch(keepFocus: true)
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(Palette.mutedText)
+                            .frame(width: 20, height: 20)
+                            .background(Circle().fill(Palette.foreground.opacity(0.08)))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("清空搜索")
+                    .transition(.scale.combined(with: .opacity))
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("清空搜索")
-                .transition(.scale.combined(with: .opacity))
             }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .glassCard(radius: 999, active: searchFocused, prominence: 0.68)
+            .animation(.easeOut(duration: 0.16), value: store.query.isEmpty)
+
+            Button("取消") {
+                cancelSearch()
+            }
+            .font(.system(size: 13.5, weight: .medium))
+            .foregroundStyle(Palette.mint)
+            .buttonStyle(.plain)
+            .accessibilityLabel("取消搜索")
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 11)
-        .glassCard(radius: 999, active: searchFocused, prominence: 0.68)
-        .scaleEffect(searchFocused ? 1.012 : 1)
-        .animation(.spring(response: 0.3, dampingFraction: 0.68), value: searchFocused)
-        .animation(.easeOut(duration: 0.16), value: store.query.isEmpty)
+        .padding(.horizontal, 20)
     }
 
     // MARK: - Suggestions
@@ -237,6 +247,19 @@ struct NotesListView: View {
                     }
                     .buttonStyle(.plain)
                 }
+
+                Button {
+                    beginSearch()
+                } label: {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(Palette.mutedText)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 7)
+                        .glassCard(radius: 999, prominence: 0.6)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("搜索笔记")
             }
             .padding(.horizontal, 20)
         }
@@ -340,7 +363,28 @@ struct NotesListView: View {
             showSuggestions = false
         }
         searchFocused = false
+        store.clearQuery()
         onOpen(note)
+    }
+
+    private func beginSearch() {
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.86)) {
+            isSearching = true
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+            searchFocused = true
+        }
+    }
+
+    private func cancelSearch() {
+        withAnimation(.easeOut(duration: 0.15)) {
+            showSuggestions = false
+        }
+        searchFocused = false
+        store.clearQuery()
+        withAnimation(.easeInOut(duration: 0.2)) {
+            isSearching = false
+        }
     }
 
     private func clearSearch(keepFocus: Bool) {

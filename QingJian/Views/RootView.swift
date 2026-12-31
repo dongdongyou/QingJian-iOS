@@ -23,6 +23,9 @@ struct RootView: View {
                 if selected == .write {
                     store.startNew()
                 }
+                if selected == .notes && tab != .notes {
+                    store.clearQuery()
+                }
                 withAnimation(.easeInOut(duration: 0.2)) {
                     tab = selected
                 }
