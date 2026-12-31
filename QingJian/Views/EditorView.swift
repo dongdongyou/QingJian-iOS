@@ -267,7 +267,7 @@ struct EditorView: View {
     private var draftContent: some View {
         VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .topLeading) {
-                if store.draftTitle.isEmpty {
+                if store.draftTitle.isEmpty && !titleFocused {
                     HStack(spacing: 0) {
                         Text("给这一刻起个标题")
                             .font(.system(size: 23, weight: .semibold))
@@ -286,7 +286,7 @@ struct EditorView: View {
             .padding(.top, 14)
 
             ZStack(alignment: .topLeading) {
-                if store.draftBody.isEmpty {
+                if store.draftBody.isEmpty && !bodyFocused {
                     Text("今天发生了什么？从一句话开始，慢慢写下去。")
                         .font(.system(size: 15.5))
                         .foregroundStyle(Palette.mutedText)
@@ -305,6 +305,8 @@ struct EditorView: View {
             }
             .padding(.top, 12)
         }
+        .animation(.easeOut(duration: 0.14), value: titleFocused)
+        .animation(.easeOut(duration: 0.14), value: bodyFocused)
     }
 
     // MARK: - Quick insert
