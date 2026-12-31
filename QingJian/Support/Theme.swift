@@ -129,7 +129,7 @@ struct GlassCardModifier: ViewModifier {
         // list cards stay almost untinted so the wallpaper colours refract through.
         let boost = max(0, min(1, (prominence - 0.55) / 0.4))
         let spread = (glassOpacity - 0.62) / 0.38   // -1.24 at 0.15 … +1.0 at 1.0
-        var white = 0.01 + 0.24 * boost + spread * 0.44
+        var white = 0.05 + 0.24 * boost + spread * 0.42
         if prominence > 0.85 { white = max(0.10, white) }
         white = min(max(white, 0), 0.9)
         return interactive ? base.tint(Color.white.opacity(white)).interactive() : base.tint(Color.white.opacity(white))
@@ -197,11 +197,13 @@ struct GlassBackground: View {
                 ZStack {
                     // 光斑本身就是径向渐变（边缘自然淡出），不再叠加大半径模糊，
                     // 省掉一层全屏离屏渲染，iOS 滚动时 GPU 压力小很多。
-                    blob(Palette.mint, alpha: 0.56, size: 620, x: geo.size.width * 0.16, y: geo.size.height * 0.10)
-                    blob(Color(hex: 0x7AB2FF), alpha: 0.46, size: 620, x: geo.size.width * 0.86, y: geo.size.height * 0.22)
-                    blob(Color(hex: 0xBAA0FF), alpha: 0.40, size: 600, x: geo.size.width * 0.10, y: geo.size.height * 0.62)
-                    blob(Color(hex: 0x6EDED0), alpha: 0.50, size: 640, x: geo.size.width * 0.88, y: geo.size.height * 0.86)
-                    blob(Color(hex: 0xFFD0A4), alpha: 0.34, size: 560, x: geo.size.width * 0.44, y: geo.size.height * 0.95)
+                    // 色相整体提亮为低饱和粉彩，再叠一层白色柔光，让玻璃面板显得更透亮。
+                    blob(Color(hex: 0x9FE9DB), alpha: 0.68, size: 680, x: geo.size.width * 0.14, y: geo.size.height * 0.08)
+                    blob(Color(hex: 0xB5D6FF), alpha: 0.60, size: 680, x: geo.size.width * 0.88, y: geo.size.height * 0.20)
+                    blob(Color(hex: 0xDDD0FF), alpha: 0.54, size: 660, x: geo.size.width * 0.08, y: geo.size.height * 0.60)
+                    blob(Color(hex: 0xA9EFE6), alpha: 0.62, size: 700, x: geo.size.width * 0.90, y: geo.size.height * 0.86)
+                    blob(Color(hex: 0xFFE4C9), alpha: 0.52, size: 620, x: geo.size.width * 0.46, y: geo.size.height * 0.95)
+                    blob(Color.white, alpha: 0.80, size: 760, x: geo.size.width * 0.50, y: geo.size.height * 0.36)
                 }
                 .drawingGroup()
             }
