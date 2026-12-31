@@ -53,6 +53,7 @@ struct GlassCardModifier: ViewModifier {
     var radius: CGFloat = 16
     var active: Bool = false
     var prominence: Double = 0.58
+    var interactive: Bool = true
 
     @Environment(\.glassOpacity) private var glassOpacity
 
@@ -71,7 +72,7 @@ struct GlassCardModifier: ViewModifier {
         let base: Glass = glassOpacity <= 0.38 ? .clear : .regular
         if active {
             let alpha = 0.18 + 0.22 * glassOpacity
-            return base.tint(Palette.mint.opacity(alpha)).interactive()
+            return interactive ? base.tint(Palette.mint.opacity(alpha)).interactive() : base.tint(Palette.mint.opacity(alpha))
         }
         // Denser panels (suggestion list, floating tab bar) get a little more white tint for legibility;
         // list cards stay almost untinted so the wallpaper colours refract through.
@@ -80,7 +81,7 @@ struct GlassCardModifier: ViewModifier {
         var white = 0.01 + 0.24 * boost + spread * 0.44
         if prominence > 0.85 { white = max(0.10, white) }
         white = min(max(white, 0), 0.9)
-        return base.tint(Color.white.opacity(white)).interactive()
+        return interactive ? base.tint(Color.white.opacity(white)).interactive() : base.tint(Color.white.opacity(white))
     }
 
     @ViewBuilder
@@ -127,8 +128,8 @@ struct GlassCardModifier: ViewModifier {
 }
 
 extension View {
-    func glassCard(radius: CGFloat = 16, active: Bool = false, prominence: Double = 0.58) -> some View {
-        modifier(GlassCardModifier(radius: radius, active: active, prominence: prominence))
+    func glassCard(radius: CGFloat = 16, active: Bool = false, prominence: Double = 0.58, interactive: Bool = true) -> some View {
+        modifier(GlassCardModifier(radius: radius, active: active, prominence: prominence, interactive: interactive))
     }
 }
 
