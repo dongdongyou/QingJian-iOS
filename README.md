@@ -1,0 +1,89 @@
+# 青笺 QingJian · iOS App
+
+把前面确认的毛玻璃笔记界面做成了可编译运行的 SwiftUI 工程。纯原生、无任何第三方依赖，最低支持 iOS 17.0，同一 target 通过 Mac Catalyst 也能在 Mac 上原生运行。
+
+## 已实现的功能
+
+**笔记页**
+- 日期与按时段变化的问候语（早上好 / 上午好 / 下午好 / 晚上好，小林）
+- 搜索框打开页面自动聚焦；输入停顿约 0.24 秒后，下方自动弹出毛玻璃「搜索建议」面板（最多 4 条、命中文字高亮、显示匹配数），轻点打开对应笔记
+- 实时搜索：范围覆盖标题、摘要、分类、日期与正文 / 待办条目，标题与摘要里的命中词用薄荷色高亮
+- 分类筛选胶囊（全部 / 灵感 / 工作 / 生活），可与搜索叠加
+- 结果计数行、一键清空、无结果提示与「清空搜索」按钮
+- 笔记卡片：置顶图钉、两行摘要、日期、分类标签；当前打开的笔记呈薄荷色选中态
+
+**写点什么 / 详情页**
+- 新建草稿：空标题带闪烁光标占位，正文为可输入的 `TextEditor`；点「完成」或返回时，非空草稿会保存为新笔记并插入列表顶部
+- 已有笔记：标题可直接编辑并自动保存；正文段落里的 `*强调*` 渲染为薄荷色高亮；引用块带左侧竖线；待办清单可点击勾选 / 取消（带删除线）
+- 底部「快速插入」胶囊（待办 / 引用 / 标签 / 图片，当前为装饰入口）
+
+**我的**
+- 资料卡（无头像，仅昵称与记录天数 / 笔记数）、三张统计卡（笔记、标签、连续天数）、偏好设置列表、版本号
+
+**共同特性**
+- 整套毛玻璃材质：底层柔和彩色光斑 + `.ultraThinMaterial` 卡片，卡片 / 标签 / 搜索框 / 底栏统一材质
+- 自定义底部导航（笔记 / 写点什么 / 我的），选中项薄荷绿 + 小圆点指示
+- 数据本地持久化：`Application Support/QingJian/notes.json`，首次启动写入 5 篇示例笔记
+- 尊重「减弱动态效果」：关闭光标闪烁
+
+## 目录结构
+
+```
+QingJian/
+├── QingJian.xcodeproj            # Xcode 工程（含共享 Scheme）
+└── QingJian/
+    ├── QingJianApp.swift         # App 入口
+    ├── Models/
+    │   ├── Note.swift            # Note / NoteBlock / TodoItem 与日期工具
+    │   ├── SampleNotes.swift     # 5 篇示例笔记
+    │   └── NoteStore.swift       # 状态、搜索筛选、草稿保存、JSON 持久化
+    ├── Support/
+    │   ├── Theme.swift           # 薄荷绿配色、毛玻璃卡片修饰器、光斑背景
+    │   └── RichText.swift        # 搜索命中高亮与 *强调* 解析
+    ├── Views/
+    │   ├── RootView.swift        # 三页切换 + 底栏挂载
+    │   ├── BottomBar.swift       # 自定义底部导航
+    │   ├── NotesListView.swift   # 列表页（自动聚焦、搜索建议、分类、列表）
+    │   ├── NoteCardView.swift    # 笔记卡片
+    │   ├── EditorView.swift      # 新建 / 详情编辑页
+    │   ├── MeView.swift          # 我的
+    │   └── Components.swift      # MintTag / BlinkingCaret / InsertChip 等
+    └── Assets.xcassets           # AccentColor、1024 AppIcon（已生成）
+```
+
+## 运行
+
+1. 用 Xcode 打开 `QingJian.xcodeproj`（Xcode 16 及以上，本机用 Xcode 27.3 验证通过）。
+2. 选择任意 iPhone 模拟器，按 `⌘R` 运行。
+3. 首次运行若需真机调试：在 target `QingJian` → Signing & Capabilities 中选择自己的 Apple Developer Team；`PRODUCT_BUNDLE_IDENTIFIER` 默认是 `com.qingjian.notes`，上架前改成自己账号下唯一的 Bundle ID。
+
+命令行构建（可选）：
+
+```bash
+xcodebuild -project QingJian.xcodeproj -scheme QingJian \
+  -destination 'platform=iOS Simulator,name=iPhone 17' build
+```
+
+## 在 Mac 上运行（Mac Catalyst）
+
+工程已开启 Mac Catalyst：同一个 target 与同一套代码同时支持 iPhone 和 Mac。
+
+1. Xcode 顶部设备列表选择 **My Mac**，按 `⌘R` 运行（首次会以本机签名自动构建，无需开发者账号）。
+2. 命令行构建：
+   ```bash
+   xcodebuild -project QingJian.xcodeproj -scheme QingJian \
+     -destination 'platform=macOS,variant=Mac Catalyst' build
+   ```
+3. Mac 窗口里是同一套界面：三页导航、自动聚焦搜索与搜索建议、编辑页、我的。窗口变宽时内容区会居中并限制在 560pt 宽（背景光斑仍铺满整窗），不会把卡片拉成一条长带；直接用键盘输入即可，`⌘Q` 退出。
+4. 想单独分发 Mac 版：Product → Archive → Distribute App → Direct Distribution（或 Mac App Store）；在 Signing & Capabilities 里选好 Team，需要沙盒的话勾上 App Sandbox。
+
+## 部署到 iPhone / App Store
+
+- **真机直装**：Xcode 连接 iPhone，选设备后 `⌘R`（需在设备上信任开发者证书）。
+- **TestFlight / App Store**：菜单 Product → Archive → Distribute App → App Store Connect；先在 App Store Connect 创建 App（Bundle ID 与工程一致），上传构建版本后即可走 TestFlight 内测或提交审核。截图、隐私说明（本 App 不联网、不收集数据）按 App Store Connect 要求填写即可。
+
+## 说明
+
+- 验证环境为沙箱，命令行构建时用了 `OTHER_SWIFT_FLAGS='-disable-sandbox'` 以允许 SwiftUI 宏插件启动；在 Xcode 里正常打开工程运行**不需要**这个参数，工程文件里也没有写入它。
+- 界面固定为浅色模式（与设计稿一致，Info.plist 中 `UIUserInterfaceStyle = Light`）。
+- 示例数据存在 `Application Support/QingJian/notes.json`；卸载 App 或删除该文件后重新启动会恢复初始 5 篇笔记。

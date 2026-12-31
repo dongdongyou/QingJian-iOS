@@ -1,0 +1,121 @@
+import SwiftUI
+import UIKit
+
+// MARK: - Palette
+
+extension Color {
+    init(hex: UInt32) {
+        self.init(
+            .sRGB,
+            red: Double((hex >> 16) & 0xFF) / 255.0,
+            green: Double((hex >> 8) & 0xFF) / 255.0,
+            blue: Double(hex & 0xFF) / 255.0,
+            opacity: 1.0
+        )
+    }
+}
+
+enum Palette {
+    static let background = Color(hex: 0xF7FBFA)
+    static let foreground = Color(hex: 0x1F2E2B)
+    static let mutedText = Color(hex: 0x7A918C)
+    static let border = Color(hex: 0xD3E4DE)
+    static let mint = Color(hex: 0x2F8F7F)
+    static let mintSoft = Color(hex: 0xCFEEE4)
+    static let mintBorder = Color(hex: 0x8BCFBF)
+    static let mintSub = Color(hex: 0x5AA596)
+    static let coral = Color(hex: 0xF0B4A6)
+}
+
+// MARK: - Glass surface
+
+struct GlassCardModifier: ViewModifier {
+    var radius: CGFloat = 16
+    var active: Bool = false
+    var prominence: Double = 0.58
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .fill(.ultraThinMaterial)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: radius, style: .continuous)
+                            .fill(active ? Palette.mintSoft.opacity(0.72) : Color.white.opacity(prominence))
+                    }
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(
+                        active ? Palette.mintBorder.opacity(0.75) : Palette.border.opacity(0.55),
+                        lineWidth: 0.6
+                    )
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [Color.white.opacity(0.8), Color.white.opacity(0.0)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 1
+                    )
+            }
+            .shadow(
+                color: active ? Palette.mint.opacity(0.22) : Color.black.opacity(0.07),
+                radius: active ? 12 : 9,
+                x: 0,
+                y: active ? 7 : 5
+            )
+    }
+}
+
+extension View {
+    func glassCard(radius: CGFloat = 16, active: Bool = false, prominence: Double = 0.58) -> some View {
+        modifier(GlassCardModifier(radius: radius, active: active, prominence: prominence))
+    }
+}
+
+// MARK: - Ambient background
+
+struct GlassBackground: View {
+    var body: some View {
+        ZStack {
+            Palette.background
+            GeometryReader { geo in
+                ZStack {
+                    blob(Palette.mint, alpha: 0.50, size: 340, x: geo.size.width * 0.08, y: geo.size.height * 0.07)
+                    blob(Color(hex: 0x7AB2FF), alpha: 0.40, size: 360, x: geo.size.width * 0.98, y: geo.size.height * 0.22)
+                    blob(Color(hex: 0xBAA0FF), alpha: 0.34, size: 360, x: geo.size.width * 0.02, y: geo.size.height * 0.60)
+                    blob(Color(hex: 0x6EDED0), alpha: 0.44, size: 380, x: geo.size.width * 0.96, y: geo.size.height * 0.88)
+                    blob(Color(hex: 0xFFD0A4), alpha: 0.28, size: 320, x: geo.size.width * 0.44, y: geo.size.height * 1.0)
+                }
+                .blur(radius: 46)
+            }
+        }
+        .ignoresSafeArea()
+    }
+
+    private func blob(_ color: Color, alpha: Double, size: CGFloat, x: CGFloat, y: CGFloat) -> some View {
+        Circle()
+            .fill(
+                RadialGradient(
+                    colors: [color.opacity(alpha), color.opacity(0)],
+                    center: .center,
+                    startRadius: 0,
+                    endRadius: size * 0.5
+                )
+            )
+            .frame(width: size, height: size)
+            .position(x: x, y: y)
+    }
+}
+
+// MARK: - Motion helper
+
+enum AppMotion {
+    static var reduceMotion: Bool {
+        UIAccessibility.isReduceMotionEnabled
+    }
+}
