@@ -3,13 +3,6 @@ import SwiftUI
 import AppKit
 #endif
 
-private struct SwipeRowHeightKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = nextValue()
-    }
-}
-
 /// Wraps a note card so swiping it left reveals a detached delete button with a gap on the right.
 struct SwipeToDeleteRow<Content: View>: View {
     @Binding var isOpen: Bool
@@ -30,15 +23,15 @@ struct SwipeToDeleteRow<Content: View>: View {
                 .opacity(offset < -4 ? 1 : 0)
 
             content()
-                .background {
-                    GeometryReader { proxy in
-                        Color.clear.preference(key: SwipeRowHeightKey.self, value: proxy.size.height)
-                    }
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.size.height
+                } action: { height in
+                    if abs(height - cardHeight) > 0.5 { cardHeight = height }
                 }
                 .background {
                     #if os(macOS)
-                    TrackpadSwipeObserver {
-                        toggleFromTrackpad()
+                    TrackpadSwipeObserver { direction in
+                        handleTrackpadSwipe(direction)
                     }
                     #endif
                 }
@@ -47,9 +40,6 @@ struct SwipeToDeleteRow<Content: View>: View {
                 .animation(.spring(response: 0.34, dampingFraction: 0.84), value: isOpen)
         }
         .frame(maxWidth: .infinity)
-        .onPreferenceChange(SwipeRowHeightKey.self) { height in
-            if abs(height - cardHeight) > 0.5 { cardHeight = height }
-        }
         .onChange(of: isOpen) { _, open in
             if !open { dragOffset = 0 }
         }
@@ -82,15 +72,21 @@ struct SwipeToDeleteRow<Content: View>: View {
     }
 
     #if os(macOS)
-    /// macOS 触控板双指左右滚动不会触发 DragGesture，这里用本地事件监听补齐：任一方向的双指横滑都会展开/收起。
-    private func toggleFromTrackpad() {
-        withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
-            if isOpen {
-                dragOffset = 0
-                isOpen = false
-            } else {
+    /// macOS 触控板双指横滑不会触发 DragGesture，这里用本地事件监听补齐：
+    /// 只有向左滑才展开删除按钮，向右滑则收起。
+    private func handleTrackpadSwipe(_ direction: TrackpadSwipeDirection) {
+        switch direction {
+        case .left:
+            guard !isOpen else { return }
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
                 dragOffset = 0
                 isOpen = true
+            }
+        case .right:
+            guard isOpen else { return }
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
+                dragOffset = 0
+                isOpen = false
             }
         }
     }
@@ -124,8 +120,14 @@ struct SwipeToDeleteRow<Content: View>: View {
 
 #if os(macOS)
 /// Invisible NSView that watches trackpad two-finger horizontal scrolls over the row without consuming them.
+/// Scroll delta sign convention: negative scrollingDeltaX means the content is being pushed left.
+enum TrackpadSwipeDirection {
+    case left
+    case right
+}
+
 private struct TrackpadSwipeObserver: NSViewRepresentable {
-    var onSwipe: () -> Void
+    var onSwipe: (TrackpadSwipeDirection) -> Void
 
     func makeNSView(context: Context) -> SwipeObserverView {
         let view = SwipeObserverView()
@@ -143,7 +145,7 @@ private struct TrackpadSwipeObserver: NSViewRepresentable {
 }
 
 final class SwipeObserverView: NSView {
-    var onSwipe: (() -> Void)?
+    var onSwipe: ((TrackpadSwipeDirection) -> Void)?
 
     private var monitor: Any?
     private var accumulated: CGFloat = 0
@@ -199,8 +201,9 @@ final class SwipeObserverView: NSView {
 
         if !triggered, abs(accumulated) > 20 {
             triggered = true
+            let direction: TrackpadSwipeDirection = accumulated < 0 ? .left : .right
             DispatchQueue.main.async { [weak self] in
-                self?.onSwipe?()
+                self?.onSwipe?(direction)
             }
         }
 
