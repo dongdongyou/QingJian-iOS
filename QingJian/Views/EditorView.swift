@@ -119,19 +119,11 @@ struct EditorView: View {
             selectCategory(item)
         } label: {
             Text(item)
-                .font(.system(size: 12, weight: selected ? .semibold : .regular))
-                .foregroundStyle(selected ? Palette.mint : Palette.foreground.opacity(0.62))
+                .font(.system(size: 12, weight: selected ? .medium : .regular))
+                .foregroundStyle(selected ? Palette.mint : Palette.mutedText)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 4)
-                .background(
-                    Capsule().fill(selected ? Palette.mintSoft.opacity(0.9) : Color.white.opacity(0.42))
-                )
-                .overlay(
-                    Capsule().strokeBorder(
-                        selected ? Palette.mintBorder.opacity(0.85) : Palette.border.opacity(0.8),
-                        lineWidth: 0.6
-                    )
-                )
+                .glassCard(radius: 999, active: selected, prominence: 0.6)
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
