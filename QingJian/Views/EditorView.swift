@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 #if canImport(UIKit)
 import UIKit
 #elseif canImport(AppKit)
@@ -11,6 +12,9 @@ struct EditorView: View {
 
     @FocusState private var titleFocused: Bool
     @FocusState private var bodyFocused: Bool
+
+    @State private var photoItem: PhotosPickerItem?
+    @State private var photoLoading = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -180,21 +184,47 @@ struct EditorView: View {
         )
     }
 
+    // MARK: - Blocks
+
     @ViewBuilder
-    private func blockView(_ block: NoteBlock, noteID: UUID) -> some View {
+    private func blockView(_ block: NoteBlock, noteID: UUID?) -> some View {
         switch block.kind {
         case .paragraph:
-            Text(
-                RichText.markdownHighlighted(
-                    block.text,
-                    base: Palette.foreground,
-                    accent: Palette.mint,
-                    background: Palette.mintSoft
-                )
+            paragraphView(block)
+        case .quote, .todos, .tags, .image:
+            HStack(alignment: .top, spacing: 8) {
+                blockBody(block, noteID: noteID)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                BlockRemoveButton {
+                    withAnimation(.easeOut(duration: 0.18)) {
+                        store.removeBlock(noteID: noteID, blockID: block.id)
+                    }
+                }
+                .padding(.top, 2)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func paragraphView(_ block: NoteBlock) -> some View {
+        Text(
+            RichText.markdownHighlighted(
+                block.text,
+                base: Palette.foreground,
+                accent: Palette.mint,
+                background: Palette.mintSoft
             )
-            .font(.system(size: 15.5))
-            .lineSpacing(7)
-            .fixedSize(horizontal: false, vertical: true)
+        )
+        .font(.system(size: 15.5))
+        .lineSpacing(7)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder
+    private func blockBody(_ block: NoteBlock, noteID: UUID?) -> some View {
+        switch block.kind {
+        case .paragraph:
+            paragraphView(block)
 
         case .quote:
             HStack(alignment: .top, spacing: 0) {
@@ -202,46 +232,94 @@ struct EditorView: View {
                     .fill(Palette.mintBorder)
                     .frame(width: 2.5)
                     .frame(maxHeight: .infinity)
-                Text(
-                    RichText.markdownHighlighted(
-                        block.text,
-                        base: Palette.mint,
-                        accent: Palette.mint,
-                        background: Palette.mintSoft
-                    )
-                )
-                .font(.system(size: 14.5))
-                .lineSpacing(5)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.leading, 11)
+                TextField("写一句想记住的话", text: blockTextBinding(block, noteID: noteID), axis: .vertical)
+                    .font(.system(size: 14.5))
+                    .lineSpacing(5)
+                    .foregroundStyle(Palette.mint)
+                    .tint(Palette.mint)
+                    .textFieldStyle(.plain)
+                    .padding(.leading, 11)
             }
             .fixedSize(horizontal: false, vertical: true)
 
         case .todos:
             VStack(spacing: 0) {
                 ForEach(block.items) { item in
-                    Button {
-                        store.toggleTodo(noteID: noteID, blockID: block.id, itemID: item.id)
-                    } label: {
-                        HStack(alignment: .top, spacing: 9) {
+                    HStack(alignment: .top, spacing: 9) {
+                        Button {
+                            store.toggleTodo(noteID: noteID, blockID: block.id, itemID: item.id)
+                        } label: {
                             checkbox(isDone: item.isDone)
-                            Text(item.text)
-                                .font(.system(size: 14.5))
-                                .foregroundStyle(item.isDone ? Palette.mutedText : Palette.foreground)
-                                .strikethrough(item.isDone, color: Palette.mutedText)
-                                .multilineTextAlignment(.leading)
-                            Spacer(minLength: 0)
                         }
-                        .padding(.vertical, 8)
-                        .contentShape(Rectangle())
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(item.isDone ? "取消完成" : "标记完成")
+
+                        TextField("写下一件要做的事", text: todoTextBinding(noteID: noteID, blockID: block.id, item: item), axis: .vertical)
+                            .font(.system(size: 14.5))
+                            .foregroundStyle(item.isDone ? Palette.mutedText : Palette.foreground)
+                            .tint(Palette.mint)
+                            .lineSpacing(4)
+                            .textFieldStyle(.plain)
+                        Spacer(minLength: 0)
                     }
-                    .buttonStyle(.plain)
+                    .padding(.vertical, 8)
                 }
+
+                Button {
+                    store.addTodoItem(noteID: noteID, blockID: block.id)
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "plus")
+                            .font(.system(size: 10, weight: .semibold))
+                        Text("添加待办")
+                            .font(.system(size: 12.5))
+                    }
+                    .foregroundStyle(Palette.mint)
+                    .padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
             .padding(.horizontal, 13)
             .padding(.vertical, 5)
-            .glassCard(radius: 15, prominence: 0.55)
+            .glassCard(radius: 15, prominence: 0.55, lightweight: true)
+
+        case .tags:
+            TagsBlockView(
+                tags: block.tags,
+                onAdd: { tag in
+                    store.addTag(noteID: noteID, blockID: block.id, tag: tag)
+                },
+                onRemove: { tag in
+                    withAnimation(.easeOut(duration: 0.16)) {
+                        store.removeTag(noteID: noteID, blockID: block.id, tag: tag)
+                    }
+                }
+            )
+
+        case .image:
+            if let data = block.imageData {
+                BlockImageView(data: data)
+            }
         }
+    }
+
+    private func blockTextBinding(_ block: NoteBlock, noteID: UUID?) -> Binding<String> {
+        Binding(
+            get: { store.block(noteID: noteID, blockID: block.id)?.text ?? block.text },
+            set: { store.updateBlockText(noteID: noteID, blockID: block.id, to: $0) }
+        )
+    }
+
+    private func todoTextBinding(noteID: UUID?, blockID: UUID, item: TodoItem) -> Binding<String> {
+        Binding(
+            get: {
+                store.block(noteID: noteID, blockID: blockID)?
+                    .items.first(where: { $0.id == item.id })?.text ?? item.text
+            },
+            set: { store.updateTodoItemText(noteID: noteID, blockID: blockID, itemID: item.id, to: $0) }
+        )
     }
 
     private func checkbox(isDone: Bool) -> some View {
@@ -301,9 +379,18 @@ struct EditorView: View {
                     .scrollContentBackground(.hidden)
                     .background(Color.clear)
                     .focused($bodyFocused)
-                    .frame(minHeight: 190)
+                    .frame(minHeight: 150)
             }
             .padding(.top, 12)
+
+            if !store.draftBlocks.isEmpty {
+                VStack(alignment: .leading, spacing: 13) {
+                    ForEach(store.draftBlocks) { block in
+                        blockView(block, noteID: nil)
+                    }
+                }
+                .padding(.top, 14)
+            }
         }
         .animation(.easeOut(duration: 0.14), value: titleFocused)
         .animation(.easeOut(duration: 0.14), value: bodyFocused)
@@ -320,12 +407,62 @@ struct EditorView: View {
                 .font(.system(size: 12))
                 .foregroundStyle(Palette.mutedText)
             HStack(spacing: 8) {
-                InsertChip(icon: "checklist", title: "待办")
-                InsertChip(icon: "text.quote", title: "引用")
-                InsertChip(icon: "tag", title: "标签")
-                InsertChip(icon: "photo", title: "图片")
+                Button {
+                    withAnimation(.easeOut(duration: 0.2)) { store.insertTodo() }
+                } label: {
+                    InsertChip(icon: "checklist", title: "待办")
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("插入待办")
+
+                Button {
+                    withAnimation(.easeOut(duration: 0.2)) { store.insertQuote() }
+                } label: {
+                    InsertChip(icon: "text.quote", title: "引用")
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("插入引用")
+
+                Button {
+                    withAnimation(.easeOut(duration: 0.2)) { store.insertTags() }
+                } label: {
+                    InsertChip(icon: "tag", title: "标签")
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("插入标签")
+
+                PhotosPicker(selection: $photoItem, matching: .images) {
+                    InsertChip(icon: "photo", title: photoLoading ? "载入中" : "图片")
+                }
+                .buttonStyle(.plain)
+                .disabled(photoLoading)
+                .accessibilityLabel("插入图片")
+                .onChange(of: photoItem) { _, newItem in
+                    loadPickedImage(newItem)
+                }
             }
         }
         .padding(.top, 22)
+    }
+
+    private func loadPickedImage(_ item: PhotosPickerItem?) {
+        guard let item else { return }
+        photoLoading = true
+        Task {
+            let raw = try? await item.loadTransferable(type: Data.self)
+            let compressed: Data? = await Task.detached(priority: .userInitiated) {
+                guard let raw else { return nil }
+                return ImageCodec.compressedJPEG(from: raw)
+            }.value
+            await MainActor.run {
+                photoLoading = false
+                if let compressed {
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        store.insertImage(compressed)
+                    }
+                }
+                photoItem = nil
+            }
+        }
     }
 }

@@ -20,6 +20,7 @@ final class NoteStore: ObservableObject {
     @Published var draftTitle: String = ""
     @Published var draftBody: String = ""
     @Published var draftCategory: String = "灵感"
+    @Published var draftBlocks: [NoteBlock] = []
     @Published var pendingDeletion: PendingDeletion?
 
     let categories = ["全部", "灵感", "工作", "生活"]
@@ -68,6 +69,7 @@ final class NoteStore: ObservableObject {
         draftTitle = ""
         draftBody = ""
         draftCategory = "灵感"
+        draftBlocks = []
     }
 
     /// Called when leaving the editor: new drafts get saved, existing notes are already persisted.
@@ -80,9 +82,9 @@ final class NoteStore: ObservableObject {
     func commitDraft() {
         let title = draftTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         let body = draftBody.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !title.isEmpty || !body.isEmpty else {
-            draftTitle = ""
-            draftBody = ""
+        let extra = sanitizedDraftBlocks()
+        guard !title.isEmpty || !body.isEmpty || !extra.isEmpty else {
+            resetDraft()
             editingID = nil
             return
         }
@@ -90,6 +92,7 @@ final class NoteStore: ObservableObject {
         if !body.isEmpty {
             blocks.append(NoteBlock(kind: .paragraph, text: body))
         }
+        blocks.append(contentsOf: extra)
         let category = noteCategories.contains(draftCategory) ? draftCategory : "灵感"
         let note = Note(
             title: title.isEmpty ? "未命名笔记" : title,
@@ -99,11 +102,130 @@ final class NoteStore: ObservableObject {
             blocks: blocks
         )
         notes.insert(note, at: 0)
+        resetDraft()
+        editingID = nil
+        persist()
+    }
+
+    private func resetDraft() {
         draftTitle = ""
         draftBody = ""
         draftCategory = "灵感"
-        editingID = nil
-        persist()
+        draftBlocks = []
+    }
+
+    /// Drops empty inserted blocks (blank quote, todo with no items, tag with no tags, imageless block).
+    private func sanitizedDraftBlocks() -> [NoteBlock] {
+        var result: [NoteBlock] = []
+        for block in draftBlocks {
+            switch block.kind {
+            case .paragraph:
+                continue
+            case .quote:
+                let text = block.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !text.isEmpty { result.append(NoteBlock(kind: .quote, text: text)) }
+            case .todos:
+                let items = block.items.filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+                if !items.isEmpty { result.append(NoteBlock(kind: .todos, items: items)) }
+            case .tags:
+                let tags = block.tags.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+                if !tags.isEmpty { result.append(NoteBlock(kind: .tags, tags: tags)) }
+            case .image:
+                if let data = block.imageData { result.append(NoteBlock(kind: .image, imageData: data)) }
+            }
+        }
+        return result
+    }
+
+    // MARK: - Block insertion (quick insert)
+
+    func insertTodo() {
+        appendBlock(NoteBlock(kind: .todos, items: [TodoItem(text: "")]))
+    }
+
+    func insertQuote() {
+        appendBlock(NoteBlock(kind: .quote, text: ""))
+    }
+
+    func insertTags() {
+        appendBlock(NoteBlock(kind: .tags, tags: []))
+    }
+
+    func insertImage(_ data: Data) {
+        appendBlock(NoteBlock(kind: .image, imageData: data))
+    }
+
+    private func appendBlock(_ block: NoteBlock) {
+        if let noteID = editingID {
+            guard let index = notes.firstIndex(where: { $0.id == noteID }) else { return }
+            notes[index].blocks.append(block)
+            persist()
+        } else {
+            draftBlocks.append(block)
+        }
+    }
+
+    /// Fresh copy of a block, used by editable bindings in the editor.
+    func block(noteID: UUID?, blockID: UUID) -> NoteBlock? {
+        if let noteID {
+            return notes.first(where: { $0.id == noteID })?.blocks.first(where: { $0.id == blockID })
+        }
+        return draftBlocks.first(where: { $0.id == blockID })
+    }
+
+    /// `noteID == nil` edits the draft block; otherwise the matching block of that note.
+    private func mutateBlock(noteID: UUID?, blockID: UUID, _ body: (inout NoteBlock) -> Void) {
+        if let noteID {
+            guard let nIndex = notes.firstIndex(where: { $0.id == noteID }),
+                  let bIndex = notes[nIndex].blocks.firstIndex(where: { $0.id == blockID })
+            else { return }
+            body(&notes[nIndex].blocks[bIndex])
+            persist()
+        } else if let bIndex = draftBlocks.firstIndex(where: { $0.id == blockID }) {
+            body(&draftBlocks[bIndex])
+        }
+    }
+
+    func updateBlockText(noteID: UUID?, blockID: UUID, to text: String) {
+        mutateBlock(noteID: noteID, blockID: blockID) { $0.text = text }
+    }
+
+    func updateTodoItemText(noteID: UUID?, blockID: UUID, itemID: UUID, to text: String) {
+        mutateBlock(noteID: noteID, blockID: blockID) { block in
+            guard let index = block.items.firstIndex(where: { $0.id == itemID }) else { return }
+            block.items[index].text = text
+        }
+    }
+
+    func addTodoItem(noteID: UUID?, blockID: UUID) {
+        mutateBlock(noteID: noteID, blockID: blockID) { block in
+            block.items.append(TodoItem(text: ""))
+        }
+    }
+
+    func addTag(noteID: UUID?, blockID: UUID, tag: String) {
+        let cleaned = tag.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty else { return }
+        mutateBlock(noteID: noteID, blockID: blockID) { block in
+            guard !block.tags.contains(cleaned) else { return }
+            block.tags.append(cleaned)
+        }
+    }
+
+    func removeTag(noteID: UUID?, blockID: UUID, tag: String) {
+        mutateBlock(noteID: noteID, blockID: blockID) { block in
+            block.tags.removeAll { $0 == tag }
+        }
+    }
+
+    func removeBlock(noteID: UUID?, blockID: UUID) {
+        if let noteID {
+            guard let nIndex = notes.firstIndex(where: { $0.id == noteID }) else { return }
+            notes[nIndex].blocks.removeAll { $0.id == blockID }
+            persist()
+        } else {
+            draftBlocks.removeAll { $0.id == blockID }
+        }
     }
 
     func updateCategory(noteID: UUID, to category: String) {
@@ -153,13 +275,18 @@ final class NoteStore: ObservableObject {
         }
     }
 
-    func toggleTodo(noteID: UUID, blockID: UUID, itemID: UUID) {
-        guard let nIndex = notes.firstIndex(where: { $0.id == noteID }),
-              let bIndex = notes[nIndex].blocks.firstIndex(where: { $0.id == blockID }),
-              let iIndex = notes[nIndex].blocks[bIndex].items.firstIndex(where: { $0.id == itemID })
-        else { return }
-        notes[nIndex].blocks[bIndex].items[iIndex].isDone.toggle()
-        persist()
+    func toggleTodo(noteID: UUID?, blockID: UUID, itemID: UUID) {
+        if let noteID {
+            guard let nIndex = notes.firstIndex(where: { $0.id == noteID }),
+                  let bIndex = notes[nIndex].blocks.firstIndex(where: { $0.id == blockID }),
+                  let iIndex = notes[nIndex].blocks[bIndex].items.firstIndex(where: { $0.id == itemID })
+            else { return }
+            notes[nIndex].blocks[bIndex].items[iIndex].isDone.toggle()
+            persist()
+        } else if let bIndex = draftBlocks.firstIndex(where: { $0.id == blockID }),
+                  let iIndex = draftBlocks[bIndex].items.firstIndex(where: { $0.id == itemID }) {
+            draftBlocks[bIndex].items[iIndex].isDone.toggle()
+        }
     }
 
     func clearQuery() {
