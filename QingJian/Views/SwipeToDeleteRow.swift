@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
 private struct SwipeRowHeightKey: PreferenceKey {
     static var defaultValue: CGFloat = 0
@@ -31,6 +34,13 @@ struct SwipeToDeleteRow<Content: View>: View {
                     GeometryReader { proxy in
                         Color.clear.preference(key: SwipeRowHeightKey.self, value: proxy.size.height)
                     }
+                }
+                .background {
+                    #if os(macOS)
+                    TrackpadSwipeObserver {
+                        toggleFromTrackpad()
+                    }
+                    #endif
                 }
                 .offset(x: offset)
                 .simultaneousGesture(horizontalSwipe)
@@ -71,6 +81,21 @@ struct SwipeToDeleteRow<Content: View>: View {
         .accessibilityLabel("删除笔记")
     }
 
+    #if os(macOS)
+    /// macOS 触控板双指左右滚动不会触发 DragGesture，这里用本地事件监听补齐：任一方向的双指横滑都会展开/收起。
+    private func toggleFromTrackpad() {
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
+            if isOpen {
+                dragOffset = 0
+                isOpen = false
+            } else {
+                dragOffset = 0
+                isOpen = true
+            }
+        }
+    }
+    #endif
+
     private var horizontalSwipe: some Gesture {
         DragGesture(minimumDistance: 12)
             .onChanged { value in
@@ -96,3 +121,102 @@ struct SwipeToDeleteRow<Content: View>: View {
             }
     }
 }
+
+#if os(macOS)
+/// Invisible NSView that watches trackpad two-finger horizontal scrolls over the row without consuming them.
+private struct TrackpadSwipeObserver: NSViewRepresentable {
+    var onSwipe: () -> Void
+
+    func makeNSView(context: Context) -> SwipeObserverView {
+        let view = SwipeObserverView()
+        view.onSwipe = onSwipe
+        return view
+    }
+
+    func updateNSView(_ nsView: SwipeObserverView, context: Context) {
+        nsView.onSwipe = onSwipe
+    }
+
+    static func dismantleNSView(_ nsView: SwipeObserverView, coordinator: ()) {
+        nsView.stopMonitoring()
+    }
+}
+
+final class SwipeObserverView: NSView {
+    var onSwipe: (() -> Void)?
+
+    private var monitor: Any?
+    private var accumulated: CGFloat = 0
+    private var triggered = false
+    private var resetWork: DispatchWorkItem?
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window != nil {
+            startMonitoring()
+        } else {
+            stopMonitoring()
+        }
+    }
+
+    deinit {
+        stopMonitoring()
+    }
+
+    private func startMonitoring() {
+        guard monitor == nil else { return }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [.scrollWheel]) { [weak self] event in
+            guard let self, let window = self.window, event.window === window else { return event }
+            let point = self.convert(event.locationInWindow, from: nil)
+            guard self.bounds.width > 0, self.bounds.height > 0, self.bounds.contains(point) else { return event }
+            self.handle(event)
+            return event // never consume: vertical scrolling keeps working
+        }
+    }
+
+    func stopMonitoring() {
+        if let monitor {
+            NSEvent.removeMonitor(monitor)
+        }
+        monitor = nil
+        resetWork?.cancel()
+        resetWork = nil
+    }
+
+    private func handle(_ event: NSEvent) {
+        let dx = event.scrollingDeltaX
+        let dy = event.scrollingDeltaY
+        guard abs(dx) > 0.5, abs(dx) > abs(dy) * 1.25 else { return }
+
+        let phase = event.phase
+        let momentum = event.momentumPhase
+
+        if phase.contains(.began) {
+            accumulated = 0
+            triggered = false
+        }
+        accumulated += dx
+
+        if !triggered, abs(accumulated) > 20 {
+            triggered = true
+            DispatchQueue.main.async { [weak self] in
+                self?.onSwipe?()
+            }
+        }
+
+        if momentum.contains(.ended) {
+            accumulated = 0
+            triggered = false
+        } else if phase.isEmpty && momentum.isEmpty {
+            // Classic mouse wheels arrive without phases; reset after a short idle.
+            resetWork?.cancel()
+            let work = DispatchWorkItem { [weak self] in
+                self?.accumulated = 0
+                self?.triggered = false
+            }
+            resetWork = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
+        }
+    }
+}
+#endif

@@ -1,6 +1,13 @@
 import Foundation
 import Combine
 
+/// A note that was just removed and can still be restored within 5 seconds.
+struct PendingDeletion: Identifiable {
+    let id = UUID()
+    let note: Note
+    let originalIndex: Int
+}
+
 @MainActor
 final class NoteStore: ObservableObject {
 
@@ -12,12 +19,14 @@ final class NoteStore: ObservableObject {
     @Published var editingID: UUID?
     @Published var draftTitle: String = ""
     @Published var draftBody: String = ""
+    @Published var pendingDeletion: PendingDeletion?
 
     let categories = ["全部", "灵感", "工作", "生活"]
     let tagsCount = 4
     let streakDays = 12
 
     private let saveURL: URL
+    private var clearPendingTask: Task<Void, Never>?
 
     init() {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
@@ -99,9 +108,35 @@ final class NoteStore: ObservableObject {
     }
 
     func delete(noteID: UUID) {
-        notes.removeAll { $0.id == noteID }
+        guard let index = notes.firstIndex(where: { $0.id == noteID }) else { return }
+        let removed = notes.remove(at: index)
         if editingID == noteID { editingID = nil }
         persist()
+        // Keep the removed note around for 5 seconds so the toast can restore it.
+        let pending = PendingDeletion(note: removed, originalIndex: index)
+        pendingDeletion = pending
+        schedulePendingClear(for: pending.id)
+    }
+
+    func undoDelete() {
+        guard let pending = pendingDeletion else { return }
+        clearPendingTask?.cancel()
+        clearPendingTask = nil
+        let index = min(max(pending.originalIndex, 0), notes.count)
+        notes.insert(pending.note, at: index)
+        pendingDeletion = nil
+        persist()
+    }
+
+    private func schedulePendingClear(for id: UUID) {
+        clearPendingTask?.cancel()
+        clearPendingTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            guard !Task.isCancelled, let self else { return }
+            if self.pendingDeletion?.id == id {
+                self.pendingDeletion = nil
+            }
+        }
     }
 
     func toggleTodo(noteID: UUID, blockID: UUID, itemID: UUID) {

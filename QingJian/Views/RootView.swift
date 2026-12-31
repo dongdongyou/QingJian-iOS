@@ -19,17 +19,32 @@ struct RootView: View {
                 .frame(maxWidth: .infinity)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            BottomBar(active: tab) { selected in
-                if selected == .write {
-                    store.startNew()
+            VStack(spacing: 0) {
+                if let pending = store.pendingDeletion {
+                    UndoToast(title: pending.note.title) {
+                        withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
+                            store.undoDelete()
+                        }
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 8)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .id(pending.id)
                 }
-                if selected == .notes && tab != .notes {
-                    store.clearQuery()
-                }
-                withAnimation(.easeInOut(duration: 0.2)) {
-                    tab = selected
+
+                BottomBar(active: tab) { selected in
+                    if selected == .write {
+                        store.startNew()
+                    }
+                    if selected == .notes && tab != .notes {
+                        store.clearQuery()
+                    }
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        tab = selected
+                    }
                 }
             }
+            .animation(.spring(response: 0.36, dampingFraction: 0.86), value: store.pendingDeletion?.id)
         }
         .environment(\.glassOpacity, glass.opacity)
         .background(Palette.background.ignoresSafeArea())
