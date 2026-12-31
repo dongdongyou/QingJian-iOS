@@ -272,8 +272,7 @@ struct NotesListView: View {
                         Text(item)
                             .font(.system(size: 13.5, weight: selected ? .medium : .regular))
                             .foregroundStyle(selected ? Palette.mint : Palette.mutedText)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 7)
+                            .frame(width: 55, height: 34)
                             .glassCard(radius: 999, active: selected, prominence: 0.6)
                     }
                     .buttonStyle(.plain)
@@ -283,10 +282,9 @@ struct NotesListView: View {
                     beginSearch()
                 } label: {
                     Image(systemName: "magnifyingglass")
-                        .font(.system(size: 14, weight: .medium))
+                        .font(.system(size: 15, weight: .medium))
                         .foregroundStyle(Palette.mutedText)
-                        .padding(.horizontal, 11)
-                        .padding(.vertical, 7)
+                        .frame(width: 55, height: 34)
                         .glassCard(radius: 999, prominence: 0.6)
                 }
                 .buttonStyle(.plain)
