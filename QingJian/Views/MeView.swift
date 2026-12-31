@@ -2,6 +2,7 @@ import SwiftUI
 
 struct MeView: View {
     @ObservedObject var store: NoteStore
+    @Binding var glassOpacity: Double
 
     var body: some View {
         ScrollView {
@@ -86,11 +87,50 @@ struct MeView: View {
     private var settingsCard: some View {
         VStack(spacing: 0) {
             settingRow("毛玻璃外观", first: true) { EnabledChip() }
+            opacityRow
             settingRow("每日提醒") { valueText("21:00") }
             settingRow("标签管理") { valueText("\(store.tagsCount) 个") }
             settingRow("导出与备份", showsChevron: true) { valueText("iCloud") }
         }
         .glassCard(radius: 16, prominence: 0.58)
+    }
+
+    /// 玻璃透明度滑杆：对所有 Liquid Glass 面板实时生效。
+    private var opacityRow: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 8) {
+                Text("玻璃透明度")
+                    .font(.system(size: 14.5))
+                    .foregroundStyle(Palette.foreground)
+                Spacer(minLength: 8)
+                Text("\(Int(glassOpacity * 100))%")
+                    .font(.system(size: 12.5, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(Palette.mint)
+            }
+            HStack(spacing: 9) {
+                Image(systemName: "drop")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Palette.mutedText)
+                Slider(value: $glassOpacity, in: 0.15...1.0)
+                    .tint(Palette.mint)
+                    .controlSize(.small)
+                Image(systemName: "drop.fill")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Palette.mutedText)
+            }
+            Text("向左更通透，向右更厚实")
+                .font(.system(size: 11))
+                .foregroundStyle(Palette.mutedText)
+        }
+        .padding(.horizontal, 15)
+        .padding(.vertical, 12)
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(Palette.border.opacity(0.45))
+                .frame(height: 0.5)
+                .padding(.horizontal, 15)
+        }
     }
 
     private func valueText(_ text: String) -> some View {

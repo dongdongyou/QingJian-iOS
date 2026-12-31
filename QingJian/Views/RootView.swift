@@ -19,7 +19,7 @@ struct RootView: View {
                 .frame(maxWidth: .infinity)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            BottomBar(active: tab, glassOpacity: $glass.opacity) { selected in
+            BottomBar(active: tab) { selected in
                 if selected == .write {
                     store.startNew()
                 }
@@ -49,7 +49,7 @@ struct RootView: View {
             }
             .transition(.opacity)
         case .me:
-            MeView(store: store)
+            MeView(store: store, glassOpacity: $glass.opacity)
                 .transition(.opacity)
         }
     }
