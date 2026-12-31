@@ -97,12 +97,58 @@ struct EditorView: View {
     // MARK: - Meta row
 
     private var metaRow: some View {
-        HStack(spacing: 8) {
-            MintTag(text: store.editingNote?.category ?? "灵感")
+        HStack(spacing: 6) {
+            ForEach(store.noteCategories, id: \.self) { item in
+                categoryChip(item)
+            }
+            Spacer(minLength: 6)
             Text(metaDateText)
                 .font(.system(size: 12.5))
                 .foregroundStyle(Palette.mutedText)
-            Spacer()
+                .lineLimit(1)
+        }
+    }
+
+    private var currentCategory: String {
+        store.editingNote?.category ?? store.draftCategory
+    }
+
+    private func categoryChip(_ item: String) -> some View {
+        let selected = currentCategory == item
+        return Button {
+            selectCategory(item)
+        } label: {
+            Text(item)
+                .font(.system(size: 12, weight: selected ? .semibold : .regular))
+                .foregroundStyle(selected ? Palette.mint : Palette.foreground.opacity(0.62))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(
+                    Capsule().fill(selected ? Palette.mintSoft.opacity(0.9) : Color.white.opacity(0.42))
+                )
+                .overlay(
+                    Capsule().strokeBorder(
+                        selected ? Palette.mintBorder.opacity(0.85) : Palette.border.opacity(0.8),
+                        lineWidth: 0.6
+                    )
+                )
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("分类：\(item)")
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .animation(.easeOut(duration: 0.16), value: selected)
+    }
+
+    private func selectCategory(_ item: String) {
+        if let note = store.editingNote {
+            withAnimation(.easeOut(duration: 0.16)) {
+                store.updateCategory(noteID: note.id, to: item)
+            }
+        } else {
+            withAnimation(.easeOut(duration: 0.16)) {
+                store.draftCategory = item
+            }
         }
     }
 

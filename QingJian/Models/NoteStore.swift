@@ -19,9 +19,12 @@ final class NoteStore: ObservableObject {
     @Published var editingID: UUID?
     @Published var draftTitle: String = ""
     @Published var draftBody: String = ""
+    @Published var draftCategory: String = "灵感"
     @Published var pendingDeletion: PendingDeletion?
 
     let categories = ["全部", "灵感", "工作", "生活"]
+    /// Categories a note can actually be filed under (everything except the "全部" filter).
+    let noteCategories = ["灵感", "工作", "生活"]
     let tagsCount = 4
     let streakDays = 12
 
@@ -64,6 +67,7 @@ final class NoteStore: ObservableObject {
         editingID = nil
         draftTitle = ""
         draftBody = ""
+        draftCategory = "灵感"
     }
 
     /// Called when leaving the editor: new drafts get saved, existing notes are already persisted.
@@ -86,9 +90,10 @@ final class NoteStore: ObservableObject {
         if !body.isEmpty {
             blocks.append(NoteBlock(kind: .paragraph, text: body))
         }
+        let category = noteCategories.contains(draftCategory) ? draftCategory : "灵感"
         let note = Note(
             title: title.isEmpty ? "未命名笔记" : title,
-            category: "灵感",
+            category: category,
             isPinned: false,
             createdAt: Date(),
             blocks: blocks
@@ -96,7 +101,16 @@ final class NoteStore: ObservableObject {
         notes.insert(note, at: 0)
         draftTitle = ""
         draftBody = ""
+        draftCategory = "灵感"
         editingID = nil
+        persist()
+    }
+
+    func updateCategory(noteID: UUID, to category: String) {
+        guard noteCategories.contains(category),
+              let index = notes.firstIndex(where: { $0.id == noteID }) else { return }
+        guard notes[index].category != category else { return }
+        notes[index].category = category
         persist()
     }
 
