@@ -92,20 +92,25 @@ struct GlassCardModifier: ViewModifier {
                     .fill(.ultraThinMaterial)
                     .overlay {
                         RoundedRectangle(cornerRadius: radius, style: .continuous)
-                            .fill(
-                                active
-                                    ? Palette.mintSoft.opacity(min(1, 0.72 * scale))
-                                    : Color.white.opacity(min(1, prominence * scale))
-                            )
+                            .fill(frostedFill(scale: scale))
                     }
             }
             .overlay {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(
-                        active ? Palette.mintBorder.opacity(0.75) : Palette.border.opacity(0.55),
-                        lineWidth: 0.6
-                    )
+                    .strokeBorder(frostedBorder, lineWidth: 0.6)
             }
+    }
+
+    private func frostedFill(scale: Double) -> Color {
+        if let tintColor { return tintColor.opacity(0.42) }
+        return active
+            ? Palette.mintSoft.opacity(min(1, 0.72 * scale))
+            : Color.white.opacity(min(1, prominence * scale))
+    }
+
+    private var frostedBorder: Color {
+        if let tintColor { return tintColor.opacity(0.75) }
+        return active ? Palette.mintBorder.opacity(0.75) : Palette.border.opacity(0.55)
     }
 
     @available(iOS 26.0, macOS 26.0, *)

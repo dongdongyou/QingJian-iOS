@@ -66,7 +66,7 @@ struct SwipeToDeleteRow<Content: View>: View {
             }
             .foregroundStyle(Color(hex: 0x9E3F33))
             .frame(width: deleteWidth, height: cardHeight > 0 ? cardHeight : 84)
-            .glassCard(radius: 16, prominence: 0.74, tintColor: Palette.coral)
+            .glassCard(radius: 16, prominence: 0.74, tintColor: Palette.coral, lightweight: true)
             .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)
