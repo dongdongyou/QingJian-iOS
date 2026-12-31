@@ -97,7 +97,7 @@ struct NotesListView: View {
                 .focused($searchFocused)
                 .submitLabel(.search)
                 .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
+                .noAutocapitalization()
                 .onSubmit {
                     if !trimmedQuery.isEmpty, let first = store.filteredNotes().first {
                         open(first)
@@ -278,7 +278,7 @@ struct NotesListView: View {
             .padding(.bottom, 24)
             .frame(maxWidth: .infinity)
         }
-        .scrollDismissesKeyboard(.interactively)
+        .dismissKeyboardOnScroll()
         .simultaneousGesture(
             DragGesture(minimumDistance: 10).onChanged { _ in hideSuggestions() }
         )

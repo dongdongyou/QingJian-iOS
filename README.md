@@ -1,6 +1,6 @@
 # 青笺 QingJian · iOS App
 
-把前面确认的毛玻璃笔记界面做成了可编译运行的 SwiftUI 工程。纯原生、无任何第三方依赖，最低支持 iOS 17.0，同一 target 通过 Mac Catalyst 也能在 Mac 上原生运行。
+把前面确认的毛玻璃笔记界面做成了可编译运行的 SwiftUI 工程。纯原生、无任何第三方依赖，同一 target 多平台：iPhone / iPad 支持 iOS 17.0+，Mac 为原生 macOS 应用（macOS 14.0+）。
 
 ## 已实现的功能
 
@@ -64,18 +64,18 @@ xcodebuild -project QingJian.xcodeproj -scheme QingJian \
   -destination 'platform=iOS Simulator,name=iPhone 17' build
 ```
 
-## 在 Mac 上运行（Mac Catalyst）
+## 在 Mac 上运行（原生 macOS）
 
-工程已开启 Mac Catalyst：同一个 target 与同一套代码同时支持 iPhone 和 Mac。
+同一个 target 同时支持 iOS 与 macOS，Mac 端是原生 SwiftUI 应用（不是 Catalyst 转制，也不是 iPhone 窗口放大）。
 
-1. Xcode 顶部设备列表选择 **My Mac**，按 `⌘R` 运行（首次会以本机签名自动构建，无需开发者账号）。
+1. Xcode 顶部设备列表选择 **My Mac**，按 `⌘R` 运行（首次以本机签名自动构建，无需开发者账号）。
 2. 命令行构建：
    ```bash
-   xcodebuild -project QingJian.xcodeproj -scheme QingJian \
-     -destination 'platform=macOS,variant=Mac Catalyst' build
+   xcodebuild -project QingJian.xcodeproj -scheme QingJian -destination 'platform=macOS' build
    ```
-3. Mac 窗口里是同一套界面：三页导航、自动聚焦搜索与搜索建议、编辑页、我的。窗口变宽时内容区会居中并限制在 560pt 宽（背景光斑仍铺满整窗），不会把卡片拉成一条长带；直接用键盘输入即可，`⌘Q` 退出。
-4. 想单独分发 Mac 版：Product → Archive → Distribute App → Direct Distribution（或 Mac App Store）；在 Signing & Capabilities 里选好 Team，需要沙盒的话勾上 App Sandbox。
+3. Mac 窗口默认 480×880（最小 420×640），里是同一套界面：三页导航、自动聚焦搜索与搜索建议、编辑页、我的；窗口变宽时内容区居中并限制在 560pt（背景光斑仍铺满整窗）；直接用键盘输入，`⌘Q` 退出。
+4. UIKit 相关代码（`UIAccessibility`、`UIApplication` 收键盘、`.scrollDismissesKeyboard`、`.textInputAutocapitalization`）已用 `#if canImport(UIKit)` / `#if os(iOS)` 做了条件编译，macOS 下走 AppKit / SwiftUI 通用实现。
+5. 想单独分发 Mac 版：Product → Archive → Distribute App → Direct Distribution（或 Mac App Store）；在 Signing & Capabilities 里选好 Team，需要沙盒的话勾上 App Sandbox。
 
 ## 部署到 iPhone / App Store
 

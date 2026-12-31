@@ -1,5 +1,9 @@
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
 // MARK: - Palette
 
@@ -116,6 +120,34 @@ struct GlassBackground: View {
 
 enum AppMotion {
     static var reduceMotion: Bool {
-        UIAccessibility.isReduceMotionEnabled
+        #if canImport(UIKit)
+        return UIAccessibility.isReduceMotionEnabled
+        #elseif canImport(AppKit)
+        return NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        #else
+        return false
+        #endif
+    }
+}
+
+extension View {
+    /// iOS 上随滚动收起键盘；macOS 上没有软键盘，直接原样返回。
+    @ViewBuilder
+    func dismissKeyboardOnScroll() -> some View {
+        #if os(iOS)
+        self.scrollDismissesKeyboard(.interactively)
+        #else
+        self
+        #endif
+    }
+
+    /// iOS 上关闭首字母自动大写；macOS 没有这个开关。
+    @ViewBuilder
+    func noAutocapitalization() -> some View {
+        #if os(iOS)
+        self.textInputAutocapitalization(.never)
+        #else
+        self
+        #endif
     }
 }
