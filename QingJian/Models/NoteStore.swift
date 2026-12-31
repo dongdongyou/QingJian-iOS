@@ -98,6 +98,12 @@ final class NoteStore: ObservableObject {
         persist()
     }
 
+    func delete(noteID: UUID) {
+        notes.removeAll { $0.id == noteID }
+        if editingID == noteID { editingID = nil }
+        persist()
+    }
+
     func toggleTodo(noteID: UUID, blockID: UUID, itemID: UUID) {
         guard let nIndex = notes.firstIndex(where: { $0.id == noteID }),
               let bIndex = notes[nIndex].blocks.firstIndex(where: { $0.id == blockID }),

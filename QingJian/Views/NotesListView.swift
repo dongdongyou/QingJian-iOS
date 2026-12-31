@@ -15,6 +15,7 @@ struct NotesListView: View {
     @State private var showSuggestions = false
     @State private var isSearching = false
     @State private var contentWidth: CGFloat = 0
+    @State private var swipedNoteID: UUID?
 
     private var fieldWidth: CGFloat {
         contentWidth > 0 ? contentWidth * 0.5 : 280
@@ -267,6 +268,7 @@ struct NotesListView: View {
                     let selected = item == store.category
                     Button {
                         store.category = item
+                        swipedNoteID = nil
                         hideSuggestions()
                     } label: {
                         Text(item)
@@ -315,12 +317,25 @@ struct NotesListView: View {
                     }
                 } else {
                     ForEach(results) { note in
-                        NoteCardView(
-                            note: note,
-                            isActive: store.editingID == note.id,
-                            query: trimmedQuery
-                        ) {
-                            open(note)
+                        SwipeToDeleteRow(isOpen: rowOpenBinding(for: note)) {
+                            withAnimation(.easeInOut(duration: 0.22)) {
+                                store.delete(noteID: note.id)
+                            }
+                            if swipedNoteID == note.id { swipedNoteID = nil }
+                        } content: {
+                            NoteCardView(
+                                note: note,
+                                isActive: store.editingID == note.id,
+                                query: trimmedQuery
+                            ) {
+                                if swipedNoteID == note.id {
+                                    withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
+                                        swipedNoteID = nil
+                                    }
+                                } else {
+                                    open(note)
+                                }
+                            }
                         }
                     }
                 }
@@ -387,7 +402,21 @@ struct NotesListView: View {
 
     // MARK: - Actions
 
+    private func rowOpenBinding(for note: Note) -> Binding<Bool> {
+        Binding(
+            get: { swipedNoteID == note.id },
+            set: { newValue in
+                if newValue {
+                    swipedNoteID = note.id
+                } else if swipedNoteID == note.id {
+                    swipedNoteID = nil
+                }
+            }
+        )
+    }
+
     private func open(_ note: Note) {
+        swipedNoteID = nil
         withAnimation(.easeOut(duration: 0.15)) {
             showSuggestions = false
         }

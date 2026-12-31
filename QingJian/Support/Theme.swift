@@ -54,6 +54,7 @@ struct GlassCardModifier: ViewModifier {
     var active: Bool = false
     var prominence: Double = 0.58
     var interactive: Bool = true
+    var tintColor: Color? = nil
 
     @Environment(\.glassOpacity) private var glassOpacity
 
@@ -70,6 +71,10 @@ struct GlassCardModifier: ViewModifier {
     private var liquidGlass: Glass {
         // Below ~38% the material switches to the clearer system glass; above it stays regular glass.
         let base: Glass = glassOpacity <= 0.38 ? .clear : .regular
+        if let tintColor {
+            let tinted = base.tint(tintColor.opacity(0.45))
+            return interactive ? tinted.interactive() : tinted
+        }
         if active {
             let alpha = 0.18 + 0.22 * glassOpacity
             return interactive ? base.tint(Palette.mint.opacity(alpha)).interactive() : base.tint(Palette.mint.opacity(alpha))
@@ -84,6 +89,13 @@ struct GlassCardModifier: ViewModifier {
         return interactive ? base.tint(Color.white.opacity(white)).interactive() : base.tint(Color.white.opacity(white))
     }
 
+    private func legacyFill(scale: Double) -> Color {
+        if let tintColor { return tintColor.opacity(0.42) }
+        return active
+            ? Palette.mintSoft.opacity(min(1, 0.72 * scale))
+            : Color.white.opacity(min(1, prominence * scale))
+    }
+
     @ViewBuilder
     private func legacyGlass(_ content: Content) -> some View {
         let scale = 0.35 + 1.05 * glassOpacity // 1.0 at the default 0.62
@@ -93,17 +105,13 @@ struct GlassCardModifier: ViewModifier {
                     .fill(.ultraThinMaterial)
                     .overlay {
                         RoundedRectangle(cornerRadius: radius, style: .continuous)
-                            .fill(
-                                active
-                                    ? Palette.mintSoft.opacity(min(1, 0.72 * scale))
-                                    : Color.white.opacity(min(1, prominence * scale))
-                            )
+                            .fill(legacyFill(scale: scale))
                     }
             }
             .overlay {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
                     .strokeBorder(
-                        active ? Palette.mintBorder.opacity(0.75) : Palette.border.opacity(0.55),
+                        tintColor?.opacity(0.75) ?? (active ? Palette.mintBorder.opacity(0.75) : Palette.border.opacity(0.55)),
                         lineWidth: 0.6
                     )
             }
@@ -128,8 +136,8 @@ struct GlassCardModifier: ViewModifier {
 }
 
 extension View {
-    func glassCard(radius: CGFloat = 16, active: Bool = false, prominence: Double = 0.58, interactive: Bool = true) -> some View {
-        modifier(GlassCardModifier(radius: radius, active: active, prominence: prominence, interactive: interactive))
+    func glassCard(radius: CGFloat = 16, active: Bool = false, prominence: Double = 0.58, interactive: Bool = true, tintColor: Color? = nil) -> some View {
+        modifier(GlassCardModifier(radius: radius, active: active, prominence: prominence, interactive: interactive, tintColor: tintColor))
     }
 }
 
